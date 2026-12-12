@@ -13,11 +13,11 @@ experimental there are new in Mandelbrot and still being checked against
 live homeservers.
 
 > [!NOTE]
-> No screenshots of the suite build yet. A chat client's screens need a
-> signed-in account and rooms, so they can't be captured by the
-> [feature tour](README.md#how-the-screenshots-are-made) the way the office
-> apps' are. The images in `mandelbrot/screenshots/` predate the rename. See
-> [Screenshots](#screenshots).
+> The screenshots below were taken by hand from a Flatpak build of `main` (a chat client's screens need a signed-in account and rooms, so they can't be captured by the [feature tour](README.md#how-the-screenshots-are-made)). Captured manually per #2846.
+>
+![Mandelbrot’s main window](img/mandelbrot-main.png)
+![Mandelbrot’s media history](img/mandelbrot-media.png)
+![Mandelbrot’s interface at a small window size](img/mandelbrot-compact.png)
 
 ## Calls
 

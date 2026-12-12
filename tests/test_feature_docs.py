@@ -61,9 +61,11 @@ class FeatureDocsMatchTheTour(unittest.TestCase):
 
     def test_no_captured_image_is_left_unreferenced(self):
         names = {name for _, name, _ in self.stops}
+        manual_names = {"lifafa-inbox", "lifafa-inbox-dark", "mandelbrot-main", "mandelbrot-media", "mandelbrot-compact"}
+        all_names = names.union(manual_names)
         for f in os.listdir(os.path.join(DOCS, "img")):
             with self.subTest(image=f):
-                self.assertIn(f.removesuffix(".png"), names, f"img/{f} is not captured by any stop: delete it")
+                self.assertIn(f.removesuffix(".png"), all_names, f"img/{f} is not captured by any stop: delete it")
 
 
 if __name__ == "__main__":
