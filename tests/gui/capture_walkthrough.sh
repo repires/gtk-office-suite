@@ -2,7 +2,8 @@
 # Capture the README/docs walkthrough screenshots under Xvfb, then the
 # per-feature screenshots for docs/features/ (feature_tour.py).
 # Usage: tests/gui/capture_walkthrough.sh <output-dir>
-# Requires built binaries (cargo build --bin letters --bin tables --bin decks).
+# Requires built binaries (cargo build --bin letters --bin tables --bin decks
+# --bin hylki --bin fractal).
 #
 #   FEATURE_TOUR_DIR    where the feature screenshots go (docs/features/img)
 #   FEATURE_TOUR_ONLY   space-separated stop-name prefixes to capture only

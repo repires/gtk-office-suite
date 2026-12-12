@@ -13,12 +13,15 @@ Lifafa. This page is the overview, plus what Lifafa does with the rest of
 the suite.
 
 > [!NOTE]
-> No screenshots yet: a mail client's screens need a signed-in account, so
-> they can't be captured by the [feature tour](README.md#how-the-screenshots-are-made)
-> the way the office apps' are. See [Screenshots](#screenshots) for how they
-> are taken.
+> Only the login screen is captured by the [feature tour](README.md#how-the-screenshots-are-made)
+> so far: screens past sign-in need a signed-in account. See
+> [Screenshots](#screenshots) for how the rest are taken.
 
 ## Accounts
+
+*The unified inbox login screen.*
+
+![The unified inbox login screen](img/lifafa-login.png)
 
 - **Tuta and Proton Mail**, signed in directly: Tuta through a helper built
   on Tuta's own SDK, Proton through one built on Proton's own libraries,
@@ -73,8 +76,9 @@ the suite.
 
 ## Screenshots
 
-Lifafa is not in the feature tour yet. Until it is, screenshots are taken by
-hand from a Flatpak build of `main`:
+The login screen is in the feature tour like the office apps' screens
+(above). Screens past sign-in still need a mailbox in a known state, so
+they are taken by hand from a Flatpak build of `main`:
 
 1. Build and install it as the fork README's
    [Building](../../lifafa/fork/README.md#building) section describes.
@@ -82,10 +86,11 @@ hand from a Flatpak build of `main`:
    default size and the system in light mode.
 3. Take each screen with the GNOME screenshot tool's window mode, and save it
    as `docs/features/img/lifafa-<feature>.png`.
-4. Embed it here under its heading with a one-line caption, and use the same
-   files for the metainfo screenshots (#2842).
+4. Embed it here under its heading with a one-line caption, add a tour stop
+   for it once it can be captured without an account, and use the same files
+   for the metainfo screenshots (#2842).
 
-What blocks automation is the account, not the capture: a tour stop needs a
-mailbox in a known state. A local Stalwart server seeded with fixture mail,
-as the Tuta and Proton tests already fake their helpers, is the likely way.
-That is tracked in #2846.
+What blocks automation past sign-in is the account, not the capture: a tour
+stop needs a mailbox in a known state. A local Stalwart server seeded with
+fixture mail, as the Tuta and Proton tests already fake their helpers, is
+the likely way. That is tracked in #2846.

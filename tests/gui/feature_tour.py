@@ -144,6 +144,16 @@ def decks(document=f"{DEMO}/demo.pptx", env=None):
     return App("decks", "org.tunaos.decks", document, env)
 
 
+def lifafa(env=None):
+    return App("hylki", "org.tunaos.lifafa", env=env)
+
+
+def mandelbrot(env=None):
+    return App("fractal", "org.tunaos.mandelbrot", env=env)
+
+
+
+
 # ── Letters ──────────────────────────────────────────────────────────
 
 @stop("letters", "letters-document", "A document in Print Layout: headings, emphasis, lists, a block quote and a link")
@@ -478,6 +488,20 @@ def _(_=None):
     app = decks(env={"ADW_DEBUG_COLOR_SCHEME": "prefer-dark"})
     go_to_slide(app, 1)
     shot("decks-dark")
+    app.close()
+
+
+@stop("lifafa", "lifafa-login", "The unified inbox login screen")
+def _(_=None):
+    app = lifafa()
+    shot("lifafa-login")
+    app.close()
+
+
+@stop("mandelbrot", "mandelbrot-welcome", "The welcome/login screen")
+def _(_=None):
+    app = mandelbrot()
+    shot("mandelbrot-welcome")
     app.close()
 
 

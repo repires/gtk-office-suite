@@ -44,16 +44,8 @@
 
   <screenshots>
     <screenshot type="default">
-      <image type="source">https://gitlab.gnome.org/World/fractal/raw/fractal-14/screenshots/main.png</image>
-      <caption>Fractal’s main window</caption>
-    </screenshot>
-    <screenshot>
-      <image type="source">https://gitlab.gnome.org/World/fractal/raw/fractal-14/screenshots/media-history.png</image>
-      <caption>View the media history of a Matrix room</caption>
-    </screenshot>
-    <screenshot>
-      <image type="source">https://gitlab.gnome.org/World/fractal/raw/fractal-14/screenshots/adaptive.png</image>
-      <caption>Fractal’s interface adapts to small screens</caption>
+      <image type="source">https://raw.githubusercontent.com/tuna-os/gtk-office-suite/main/docs/features/img/mandelbrot-welcome.png</image>
+      <caption>The Mandelbrot welcome screen</caption>
     </screenshot>
   </screenshots>
 

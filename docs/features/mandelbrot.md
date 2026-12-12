@@ -13,10 +13,9 @@ experimental there are new in Mandelbrot and still being checked against
 live homeservers.
 
 > [!NOTE]
-> No screenshots of the suite build yet. A chat client's screens need a
-> signed-in account and rooms, so they can't be captured by the
-> [feature tour](README.md#how-the-screenshots-are-made) the way the office
-> apps' are. The images in `mandelbrot/screenshots/` predate the rename. See
+> Only the welcome/login screen is captured by the [feature tour](README.md#how-the-screenshots-are-made)
+> so far: screens past sign-in need a signed-in account and rooms. The
+> images in `mandelbrot/screenshots/` predate the rename. See
 > [Screenshots](#screenshots).
 
 ## Calls
@@ -42,6 +41,10 @@ live homeservers.
 
 ## Signing in
 
+*The welcome/login screen.*
+
+![The welcome/login screen](img/mandelbrot-welcome.png)
+
 - **QR code login** in both directions on OAuth 2.0 homeservers: sign in by
   scanning a code from an existing device, or link a new one from Account
   Settings.
@@ -65,20 +68,23 @@ work from `gapplication action org.tunaos.mandelbrot …`:
 
 ## Screenshots
 
-Mandelbrot is not in the feature tour yet. Until it is, screenshots are taken
-by hand from a Flatpak build of `main`:
+The welcome/login screen is in the feature tour like the office apps'
+screens (under Signing in above). Screens past sign-in still need an
+account and rooms, so they are taken by hand from a Flatpak build of
+`main`:
 
 1. Build and install it from `mandelbrot/build-aux/` as
    [mandelbrot/docs/DEVELOPMENT.md](../../mandelbrot/docs/DEVELOPMENT.md)
    describes.
 2. Sign in to a test account on a test homeserver (the e2e harness in
-   `mandelbrot/tests/e2e/` runs one), with the window at its default size and
-   the system in light mode.
-3. Take each screen with the GNOME screenshot tool's window mode, and save it
-   as `docs/features/img/mandelbrot-<feature>.png`.
-4. Embed it here under its heading with a one-line caption, and point the
+   `mandelbrot/tests/e2e/` runs one), with the window at its default size
+   and the system in light mode.
+3. Take each screen with the GNOME screenshot tool's window mode, and
+   save it as `docs/features/img/mandelbrot-<feature>.png`.
+4. Embed it here under its heading with a one-line caption, add a tour
+   stop for it once it can be captured without an account, and point the
    metainfo screenshots at the same files instead of Fractal's (#2842).
 
-The CI already brings up a homeserver for the bridge end-to-end tests, so a
-tour stop that signs in there is the likely way to automate this. That is
-tracked in #2846.
+The CI already brings up a homeserver for the bridge end-to-end tests, so
+a tour stop that signs in there is the likely way to automate the rest.
+That is tracked in #2846.
