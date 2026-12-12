@@ -13,10 +13,10 @@ Lifafa. This page is the overview, plus what Lifafa does with the rest of
 the suite.
 
 > [!NOTE]
-> No screenshots yet: a mail client's screens need a signed-in account, so
-> they can't be captured by the [feature tour](README.md#how-the-screenshots-are-made)
-> the way the office apps' are. See [Screenshots](#screenshots) for how they
-> are taken.
+> The screenshots below were taken by hand from a Flatpak build of `main` (a mail client's screens need a signed-in account, so they can't be captured by the [feature tour](README.md#how-the-screenshots-are-made)). Captured manually per #2846.
+>
+![Lifafa’s unified inbox in light mode](img/lifafa-inbox.png)
+![Lifafa’s unified inbox in dark style](img/lifafa-inbox-dark.png)
 
 ## Accounts
 
