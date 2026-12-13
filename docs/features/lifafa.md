@@ -13,10 +13,9 @@ Lifafa. This page is the overview, plus what Lifafa does with the rest of
 the suite.
 
 > [!NOTE]
-> No screenshots yet: a mail client's screens need a signed-in account, so
-> they can't be captured by the [feature tour](README.md#how-the-screenshots-are-made)
-> the way the office apps' are. See [Screenshots](#screenshots) for how they
-> are taken.
+> Screenshots are captured by the [feature tour](README.md#how-the-screenshots-are-made)
+> the same way the office apps' are, using the demo mail seeded by
+> `HYLKI_DEMO=1`.
 
 ## Accounts
 
@@ -71,21 +70,31 @@ the suite.
 - **The suite's icon and name**, installed as `org.tunaos.lifafa` beside
   upstream Hylki without sharing any of its state.
 
+![Welcome screen, account selection](img/lifafa-welcome.png)
+
+*Welcome screen, account selection.*
+
+![Mail list, all inboxes](img/lifafa-inboxes.png)
+
+*Mail list, all inboxes.*
+
+![Conversation view, email thread](img/lifafa-conversation.png)
+
+*Conversation view, email thread.*
+
+![Compose new message window](img/lifafa-compose.png)
+
+*Compose new message window.*
+
 ## Screenshots
 
-Lifafa is not in the feature tour yet. Until it is, screenshots are taken by
-hand from a Flatpak build of `main`:
+The screens shown above are captured by the feature tour from the demo
+build: the tour sets `HYLKI_DEMO=1`, which seeds three accounts and a set
+of demo messages, so each stop runs against a mailbox in a known state
+instead of a signed-in personal account. The welcome screen is captured
+without the demo flag, as a first launch sees it.
 
-1. Build and install it as the fork README's
-   [Building](../../lifafa/fork/README.md#building) section describes.
-2. Sign in to a test account (never a personal one), with the window at its
-   default size and the system in light mode.
-3. Take each screen with the GNOME screenshot tool's window mode, and save it
-   as `docs/features/img/lifafa-<feature>.png`.
-4. Embed it here under its heading with a one-line caption, and use the same
-   files for the metainfo screenshots (#2842).
-
-What blocks automation is the account, not the capture: a tour stop needs a
-mailbox in a known state. A local Stalwart server seeded with fixture mail,
-as the Tuta and Proton tests already fake their helpers, is the likely way.
-That is tracked in #2846.
+What blocks fuller automation is the account, not the capture: a tour
+stop needs a server in a known state. A local Stalwart server seeded with
+fixture mail, as the Tuta and Proton tests already fake their helpers, is
+the likely way. That is tracked in #2846.

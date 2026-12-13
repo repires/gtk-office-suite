@@ -54,7 +54,7 @@ class FeatureDocsMatchTheTour(unittest.TestCase):
 
     def test_every_embedded_image_comes_from_a_stop(self):
         names = {name for _, name, _ in self.stops}
-        for page in ("letters.md", "tables.md", "decks.md"):
+        for page in ("letters.md", "tables.md", "decks.md", "lifafa.md"):
             for image in embedded(page)[1]:
                 with self.subTest(page=page, image=image):
                     self.assertIn(image, names, f"{page} embeds img/{image}.png, which no tour stop captures")

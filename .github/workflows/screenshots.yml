@@ -20,6 +20,8 @@ on:
       - 'tables-core/**'
       - 'decks/**'
       - 'decks-core/**'
+      - 'lifafa/**'
+      - 'lifafa-core/**'
       - 'suite-common/**'
       - 'suite-common-core/**'
       - 'flatpak/*.gschema.xml'
@@ -63,7 +65,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2.9.3
 
       - name: Build app binaries
+      - name: Build app binaries
         run: cargo build --bin letters --bin tables --bin decks
+
+      - name: Build lifafa binary
+        run: cargo build --manifest-path lifafa/Cargo.toml --bin hylki
 
       - name: Install walkthrough dependencies
         run: |

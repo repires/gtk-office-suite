@@ -143,6 +143,15 @@ def tables(document=f"{DEMO}/demo.xlsx", env=None):
 def decks(document=f"{DEMO}/demo.pptx", env=None):
     return App("decks", "org.tunaos.decks", document, env)
 
+def lifafa(env=None):
+    # Lifafa is its own workspace (not in the root Cargo workspace), so its
+    # binary lands in lifafa/target/debug/. App() builds the path from TARGET,
+    # so pass the subpath as the name: TARGET/debug/../lifafa/... resolves to
+    # TARGET/lifafa/target/debug/hylki only when TARGET is the repo root
+    # (the default). See capture_walkthrough.sh header.
+    merged = {"HYLKI_DEMO": "1", **(env or {})}
+    return App("../lifafa/target/debug/hylki", "org.tunaos.lifafa", None, merged)
+
 
 # ── Letters ──────────────────────────────────────────────────────────
 
@@ -478,6 +487,48 @@ def _(_=None):
     app = decks(env={"ADW_DEBUG_COLOR_SCHEME": "prefer-dark"})
     go_to_slide(app, 1)
     shot("decks-dark")
+    app.close()
+
+
+# ── Lifafa ───────────────────────────────────────────────────────────
+
+@stop("lifafa", "lifafa-welcome", "Welcome screen, account selection")
+def _(_=None):
+    app = lifafa(env={"HYLKI_DEMO": ""})
+    shot("lifafa-welcome")
+    app.close()
+
+
+@stop("lifafa", "lifafa-inboxes", "Mail list, all inboxes")
+def _(_=None):
+    app = lifafa()
+    # The demo seeds three accounts; the main window opens on All Inboxes.
+    shot("lifafa-inboxes")
+    app.close()
+
+
+@stop("lifafa", "lifafa-compose", "Compose new message window")
+def _(_=None):
+    app = lifafa()
+    keys("<Control>n", settle=1.5)
+    shot("lifafa-compose")
+    app.close()
+
+
+@stop("lifafa", "lifafa-conversation", "Conversation view, email thread")
+def _(_=None):
+    app = lifafa()
+    # Click the first message row to open its conversation. Demo subjects
+    # come from demo_mail(); "GNOME 49 release candidate" is the newest.
+    from dogtail import tree
+    def find_row():
+        return tree.root.findChild(
+            lambda n: n.name and "GNOME 49 release candidate" in n.name and n.showing,
+            retry=False, requireResult=False)
+    row = wait_for(find_row, 10, "a demo message row")
+    row.do_action(0)
+    time.sleep(1.5)
+    shot("lifafa-conversation")
     app.close()
 
 
