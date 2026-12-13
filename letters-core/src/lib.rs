@@ -24,6 +24,7 @@ pub mod lists;
 pub mod loss;
 pub mod markdown;
 pub mod model;
+#[cfg(feature = "mcp")]
 pub mod mcp;
 pub mod neutral;
 pub mod odt;
