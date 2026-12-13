@@ -24,6 +24,7 @@ pub mod lists;
 pub mod loss;
 pub mod markdown;
 pub mod model;
+pub mod mcp;
 pub mod neutral;
 pub mod odt;
 pub mod picture_source;

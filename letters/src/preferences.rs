@@ -103,6 +103,19 @@ impl LettersPreferences {
             });
         }
         tools_group.add(&spell_row);
+        let mcp_row = adw::SwitchRow::builder()
+            .title("Enable MCP document context")
+            .subtitle("Allow sharing this document via Model Context Protocol")
+            .active(settings.boolean("mcp-enabled"))
+            .build();
+        {
+            let s = settings.clone();
+            mcp_row.connect_active_notify(move |row| {
+                s.set_boolean("mcp-enabled", row.is_active())
+                    .unwrap_or_else(|e| eprintln!("GSettings write failed: {}", e));
+            });
+        }
+        tools_group.add(&mcp_row);
 
         let auto_save_row = adw::SpinRow::builder()
             .title("Auto-save interval")

@@ -22,11 +22,15 @@ serde_json = "1"
 # Optional, feature `collab` (RFC-0005 P5): the wire protocol to the collabd
 # sidecar. GTK-free, serde only; the shell links no network stack.
 suite-collab = { path = "../suite-collab", optional = true }
+# Optional, feature `mcp`: share-this-document over stdio (RFC-0006). Off by default.
+suite-context-mcp = { path = "../suite-context-mcp", optional = true }
 
 [features]
 # Live collaboration over Durable Streams (Collaborate menu, status button, two-heads
 # banner). Off by default: a build without it has none of the code and no new permission.
 collab = ["letters-core/collab", "dep:suite-collab"]
+# Share this document to an external MCP client over stdio (RFC-0006). Off by default.
+mcp = ["letters-core/mcp", "dep:suite-context-mcp"]
 
 [[bin]]
 name = "letters"

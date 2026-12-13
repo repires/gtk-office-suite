@@ -446,6 +446,88 @@ impl LiveModel {
         done.is_some()
     }
 }
+impl suite_context_mcp::ContextSource for LiveModel {
+    fn current(&self) -> Option<suite_context_mcp::DocumentContext> {
+        let doc = &self.doc;
+        let title = doc
+            .paragraphs
+            .iter()
+            .find(|p| p.style.heading.is_some() && !p.text().trim().is_empty())
+            .or_else(|| doc.paragraphs.iter().find(|p| !p.text().trim().is_empty()))
+            .map(|p| p.text().trim().to_string())
+            .unwrap_or_default();
+        let text = doc.to_plain_text();
+        let tables = extract_tables(doc);
+        Some(suite_context_mcp::DocumentContext {
+            path: None,
+            title,
+            mime: "application/vnd.oasis.opendocument.text".to_string(),
+            revision: self.revision,
+            dirty: self.tracking.is_some(),
+            selection: None,
+            text,
+            tables,
+        })
+    }
+}
+
+fn extract_tables(doc: &letters_core::model::Document) -> Vec<suite_context_mcp::TableSnapshot> {
+    let mut tables = Vec::new();
+    let mut current_table: Option<(u32, Vec<Vec<String>>)> = None;
+    for p in &doc.paragraphs {
+        if let Some(cell) = p.style.table_cell {
+            if current_table.is_none() || current_table.as_ref().unwrap().0 != cell.table {
+                if let Some((_, rows)) = current_table.take() {
+                    if !rows.is_empty() {
+                        let row_count = rows.len() as u32;
+                        let col_count = rows[0].len() as u32;
+                        tables.push(suite_context_mcp::TableSnapshot {
+                            rows: row_count,
+                            cols: col_count,
+                            data: rows.into_iter().flatten().collect(),
+                        });
+                    }
+                }
+                current_table = Some((cell.table, Vec::new()));
+            }
+            let table = current_table.as_mut().unwrap();
+            let row_idx = cell.row as usize;
+            while table.1.len() <= row_idx {
+                table.1.push(Vec::new());
+            }
+            let col_idx = cell.col as usize;
+            let row = &mut table.1[row_idx];
+            while row.len() <= col_idx {
+                row.push(String::new());
+            }
+            row[col_idx] = p.text().to_string();
+        } else if current_table.is_some() {
+            if let Some((_, rows)) = current_table.take() {
+                if !rows.is_empty() {
+                    let row_count = rows.len() as u32;
+                    let col_count = rows[0].len() as u32;
+                    tables.push(suite_context_mcp::TableSnapshot {
+                        rows: row_count,
+                        cols: col_count,
+                        data: rows.into_iter().flatten().collect(),
+                    });
+                }
+            }
+        }
+    }
+    if let Some((_, rows)) = current_table {
+        if !rows.is_empty() {
+            let row_count = rows.len() as u32;
+            let col_count = rows[0].len() as u32;
+            tables.push(suite_context_mcp::TableSnapshot {
+                rows: row_count,
+                cols: col_count,
+                data: rows.into_iter().flatten().collect(),
+            });
+        }
+    }
+    tables
+}
 
 /// Paragraphs `p0..=p1` widened to whole tables: a table is rendered as
 /// a grid of rows, so it is re-rendered whole.

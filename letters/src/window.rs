@@ -457,6 +457,8 @@ impl LettersWindow {
         // ── Actions ────────────────────────────────────────────────
         Self::register_actions(&tab_view, &stack, &word_count_label, &style_label, &win, app, &settings);
         Self::register_autosave(&tab_view, app, &settings, &autosave_notices);
+        #[cfg(feature = "mcp")]
+        register_share_document(app, &tab_view, &settings);
         crate::actions::register_formatting_actions(&tab_view, app);
         crate::actions::register_structured_actions(&tab_view, app);
 
@@ -1235,7 +1237,71 @@ fn make_tab_menu() -> gio::Menu {
     s3.append(Some("Close _Other Tabs"), Some("win.close-other-pages"));
     s3.append(Some("_Close"), Some("win.close-current-page"));
     m.append_section(Some("Close"), &s3);
+    let s4 = gio::Menu::new();
+    s4.append(Some("Share this document"), Some("win.share-document"));
+    m.append_section(Some("MCP"), &s4);
     m
+}
+
+#[cfg(feature = "mcp")]
+fn register_share_document(app: &gtk::gio::Application, tv: &adw::TabView, settings: &gtk::gio::Settings) {
+    let settings = settings.clone();
+    let tv = tv.clone();
+    let share_action = gtk::gio::SimpleAction::new("share-document", None);
+    share_action.connect_activate(move |_, _| {
+        if !settings.boolean("mcp-enabled") {
+            eprintln!("letters: MCP sharing disabled (mcp-enabled=false)");
+            return;
+        }
+        let Some(page) = tv.selected_page() else {
+            return;
+        };
+        let child = page.child();
+        let Some(buf) = crate::page_container::buffer_of(&child) else {
+            return;
+        };
+        let Some(td) = tab_data_get(&child) else {
+            return;
+        };
+        let file_path = td.0.borrow().file.clone();
+        let Some(path) = file_path else {
+            return;
+        };
+        let Some(live) = crate::live::of(&buf) else {
+            return;
+        };
+        let ctx = {
+            let model = live.borrow();
+            use suite_context_mcp::ContextSource;
+            match model.current() {
+                Some(c) => c,
+                None => return,
+            }
+        };
+        let grant = match suite_context_mcp::Grant::for_path(&path) {
+            Ok(g) => g,
+            Err(e) => {
+                eprintln!("letters: MCP grant failed: {e}");
+                return;
+            }
+        };
+        struct Snapshot(std::sync::Mutex<Option<suite_context_mcp::DocumentContext>>);
+        impl suite_context_mcp::ContextSource for Snapshot {
+            fn current(&self) -> Option<suite_context_mcp::DocumentContext> {
+                self.0.lock().ok().and_then(|g| g.clone())
+            }
+        }
+        let src = std::sync::Arc::new(Snapshot(std::sync::Mutex::new(Some(ctx))));
+        std::thread::spawn(move || {
+            let cfg = suite_context_mcp::Config { enabled: true };
+            let stdin = std::io::stdin();
+            let stdout = std::io::stdout();
+            if let Err(e) = suite_context_mcp::serve(&cfg, &grant, src.as_ref(), stdin.lock(), stdout.lock()) {
+                eprintln!("letters: MCP serve ended: {e}");
+            }
+        });
+    });
+    app.add_action(&share_action);
 }
 
 /// The PageContainer inside a tab's widget tree (render lab only).
