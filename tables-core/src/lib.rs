@@ -19,6 +19,8 @@ pub mod sheet;
 pub mod snapshot;
 pub mod sparse;
 pub mod style;
+pub mod row_fit;
 
 pub use engine::TablesEngine;
 pub use sheet::SheetModel;
+pub use row_fit::{fit_rows_to_content, CellLayout, FIT_ROW_PAD, GROW_ROW_PAD};

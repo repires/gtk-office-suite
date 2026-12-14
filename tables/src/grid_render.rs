@@ -4,7 +4,8 @@ use gtk4::cairo::Context;
 use gtk4::pango::{self, EllipsizeMode};
 use std::cell::RefCell;
 use std::rc::Rc;
-use tables_core::sheet::{SheetModel, CellBorder, BorderStyle, SortDirection, col_label};
+use tables_core::sheet::{SheetModel, CellBorder, BorderStyle, SortDirection, col_label, ROW_HEIGHT};
+use tables_core::row_fit::{fit_rows_to_content as core_fit_rows_to_content, CellLayout, FIT_ROW_PAD, GROW_ROW_PAD};
 
 /// Auto-fit column width to content using PangoLayout text measurement.
 /// Lives here (not tables-core) because it needs Cairo/Pango to measure.
@@ -462,74 +463,14 @@ pub fn fit_rows_to_content(sheet: &mut SheetModel) {
     // Measure with the options the grid draws with, or rows fit a
     // different text than the one shown.
     suite_common::use_ui_font_rendering(&cr);
-    // A row the file asks to fit (an ods optimal-height row) is as tall as
-    // its tallest cell's text, larger or smaller than the height it
-    // stored; an empty one keeps that height. Hampshire's postcode list
-    // stores 15.76 pt on every row and Calc draws 13.9 pt; mining
-    // remediation's 10 pt Arial rows, under an 11 pt default style, are 17
-    // px in Calc, and its empty rows keep their stored 12.75 pt.
-    for r in 0..sheet.rows {
-        let fit = sheet.fit_rows.contains(&r);
-        let grow = sheet.grow_rows.contains(&r);
-        let at_builtin = (sheet.row_heights[r] - tables_core::sheet::ROW_HEIGHT).abs() <= 0.5;
-        let own_height = !grow && !at_builtin;
-        // A sheet default equal to the built-in height changes nothing: such
-        // a row grows as it always did, to a larger font as well as to
-        // wrapped lines (cell-fonts' 20 pt rows, print-fit-page).
-        let grow = grow && !at_builtin;
-        if !fit && own_height {
-            continue;
+    core_fit_rows_to_content(sheet, |c, r, text, width| {
+        let layout = cell_layout(&cr, sheet, r, c, text, width, None);
+        CellLayout {
+            line_count: layout.line_count(),
+            pixel_height: layout.pixel_size().1 as f64,
+            metric_height: layout.size().1 as f64 / pango::SCALE as f64,
         }
-        let mut need = if fit { 0.0 } else { sheet.row_heights[r] };
-        for c in 0..sheet.cols {
-            let style = &sheet.styles[r][c];
-            if !(fit || style.wrap || style.font_size.is_some()) || sheet.cell(r, c).is_empty() {
-                continue;
-            }
-            let width = match sheet.merge_covering(r, c) {
-                Some((mr, mc, 1, cs)) if mr == r && mc == c => {
-                    (mc..mc + cs.max(1)).map(|col| sheet.col_width(col)).sum()
-                }
-                Some(_) => continue, // A multi-row merge shares its height across rows.
-                None => sheet.col_width(c),
-            };
-            let text = sheet.formats[r][c].format(sheet.cell(r, c));
-            let layout = cell_layout(&cr, sheet, r, c, &text, width, None);
-            // One line in a font no larger than the sheet's default already
-            // sits in a row at the default height, and Calc leaves the row
-            // as it is: Arial 11 rows under openpyxl's Calibri 11 default
-            // are 20 px in Calc, where the grown row's padding made them 23
-            // (tables/unheaded-bordered-musts, #1939).
-            if !fit && layout.line_count() <= 1 && !style.font_size.is_some_and(|s| s > sheet.default_font_size) {
-                continue;
-            }
-            // A row at the sheet's own default grows by the grown row's
-            // padding only for text that wraps onto more lines: that
-            // padding would make every one-line row taller than Calc draws
-            // it (planning-inspectorate, ukhsa-gpc). One line in a larger
-            // font than the default still doesn't fit, so Calc fits that
-            // row to the line with its own small pad: ukhsa-gpc's 12 pt
-            // Arial rows are 20 px in Calc, where its 14.5 pt default is
-            // 19.3 (#2430). Never shorter than the row already is.
-            if grow && !fit && layout.line_count() <= 1 {
-                if style.font_size.is_some_and(|s| s > sheet.default_font_size) {
-                    let line = layout.size().1 as f64 / pango::SCALE as f64;
-                    need = need.max(line + FIT_ROW_PAD);
-                }
-                continue;
-            }
-            need = need.max(layout.pixel_size().1 as f64 + if fit { FIT_ROW_PAD } else { GROW_ROW_PAD });
-        }
-        if need > 0.0 {
-            sheet.row_heights[r] = need;
-        }
-    }
-    // The file's request is met once, on open: from here the fitted heights
-    // are the sheet's own, so a height set by hand survives the next fit (a
-    // format change refits), and an inserted row doesn't refit the wrong
-    // one (review on #2389).
-    sheet.fit_rows.clear();
-    sheet.grow_rows.clear();
+    });
 }
 
 /// Size each column that holds text to its widest cell, as Calc's CSV
