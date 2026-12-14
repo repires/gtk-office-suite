@@ -233,7 +233,8 @@ class LineRescueTest(unittest.TestCase):
         from unittest import mock
 
         ref, ours = self.crops()
-        with mock.patch.object(self.ocr, "ocr_crop_text", side_effect=self.side("r57c2", "rs7c2")), mock.patch.object(
+        # Single-word read differs by non-confusable chars; line read agrees.
+        with mock.patch.object(self.ocr, "ocr_crop_text", side_effect=self.side("r57c2", "rx7c2")), mock.patch.object(
             self.ocr, "ocr_line_text", side_effect=self.side("r57c2", "r57c2")
         ):
             self.assertEqual(self.compare.rescue_unread(Image.fromarray(ref), Image.fromarray(ours), (0, 0, 10, 8)), "r57c2")
@@ -243,7 +244,7 @@ class LineRescueTest(unittest.TestCase):
 
         ref, ours = self.crops()
         with mock.patch.object(self.ocr, "ocr_crop_text", return_value=""), mock.patch.object(
-            self.ocr, "ocr_line_text", side_effect=self.side("r57c2", "rs7c2")
+            self.ocr, "ocr_line_text", side_effect=self.side("r57c2", "rx7c2")
         ):
             self.assertIsNone(self.compare.rescue_unread(Image.fromarray(ref), Image.fromarray(ours), (0, 0, 10, 8)))
 
@@ -264,6 +265,27 @@ class LineRescueTest(unittest.TestCase):
         with mock.patch.object(self.ocr, "_ocr_crop_text", return_value="r57c2") as read:
             self.assertEqual(self.ocr.ocr_line_text(img), "r57c2")
         self.assertEqual(read.call_args.args[1:], ("6", self.ocr.RESCUE_LINE_K))
+
+    def test_a_confusable_pair_rescues_without_line_read(self):
+        from unittest import mock
+
+        ref, ours = self.crops()
+        # Single-word read differs by confusable 5/s; agrees, line read skipped.
+        with mock.patch.object(self.ocr, "ocr_crop_text", side_effect=self.side("r57c2", "rs7c2")), mock.patch.object(
+            self.ocr, "ocr_line_text"
+        ) as line:
+            self.assertEqual(self.compare.rescue_unread(Image.fromarray(ref), Image.fromarray(ours), (0, 0, 10, 8)), "r57c2")
+        line.assert_not_called()
+
+    def test_a_non_confusable_mismatch_still_blocks_rescue(self):
+        from unittest import mock
+
+        ref, ours = self.crops()
+        # Single-word read differs by non-confusable x/z; no line read.
+        with mock.patch.object(self.ocr, "ocr_crop_text", side_effect=self.side("r57c2", "rz7c2")), mock.patch.object(
+            self.ocr, "ocr_line_text", return_value=""
+        ):
+            self.assertIsNone(self.compare.rescue_unread(Image.fromarray(ref), Image.fromarray(ours), (0, 0, 10, 8)))
 
 
 @unittest.skipIf(np is None, "numpy and Pillow are the render lab's")

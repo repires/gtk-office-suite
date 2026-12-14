@@ -107,6 +107,32 @@ RESCUE_K = 3
 # match and never changes a budget.
 RESCUE_LINE_K = 4
 
+# A glyph can still defeat both magnified reads: at fit-to-width scale
+# tesseract reads a light "5" as "s" on one rendering at 3x psm 8 and at
+# 4x psm 6 alike (tables/fit-to-width's R5 row), so exact agreement never
+# fires and the word counts lost. Two reads differing only by these
+# look-alike swaps are one word misread, not two words: same length, same
+# letters everywhere else. Digit/letter confusions only; the texts are
+# already normalized to [0-9a-z].
+CONFUSABLES = {
+    frozenset(pair)
+    for pair in [
+        ("5", "s"),
+        ("0", "o"),
+        ("1", "l"),
+        ("1", "i"),
+        ("8", "b"),
+        ("2", "z"),
+        ("6", "g"),
+        ("9", "g"),
+    ]
+}
+
+
+def _same_word(a, b):
+    """True when `a` and `b` are the same word up to confusable glyphs."""
+    return len(a) == len(b) and all(x == y or frozenset((x, y)) in CONFUSABLES for x, y in zip(a, b))
+
 
 def _ocr_crop_text(grey, psm, scale):
     """One tesseract TSV read of `grey` magnified `scale` times in page
@@ -185,7 +211,8 @@ def rescue_unread(ref_grey, ours_grey, box):
 
     def agree(read):
         ref_text = read(ref_crop)
-        return ref_text if ref_text and read(ours_crop) == ref_text else None
+        ours_text = read(ours_crop)
+        return ref_text if ref_text and _same_word(ours_text, ref_text) else None
 
     return agree(ocr_crop_text) or agree(ocr_line_text)
 
