@@ -562,11 +562,16 @@ pub fn set_styled_text(
                 }
             }
         }
-        // The run's own colour. The readers have always stored it (pptx
-        // a:rPr solidFill, odp fo:color) and the writers write it back,
-        // but nothing drew it: every run took the canvas text colour
-        // (render lab decks/text-styles: red and blue text drawn black).
-        if let Some((r, g, b)) = run.style.color.as_deref().and_then(hex_rgb16) {
+        // The run's own colour, with hyperlink colour overriding when a link
+        // is present (ahyp:hlinkClr val="tx" with a:hlinkClick, or a plain link).
+        let is_link = run.style.link_color_hint.as_deref() == Some("tx")
+            || run.style.link.is_some();
+        if is_link {
+            // Theme hyperlink colour: 0563C1 default (embedded, no Theme threading).
+            add(
+                pango::AttrColor::new_foreground(5, 99, 193).into(),
+            );
+        } else if let Some((r, g, b)) = run.style.color.as_deref().and_then(hex_rgb16) {
             add(pango::AttrColor::new_foreground(r, g, b).into());
         }
     }

@@ -669,6 +669,19 @@ pub fn read_pptx(path: &str) -> Result<Deck, String> {
                                     shape.cur_style.link = run_link(e, &slide_link_rels);
                                 }
                             }
+                            "ahyp:hlinkClr" if in_rpr => {
+                                if let Some(shape) = current_shape.as_mut() {
+                                    if let Some(val) = e.attributes()
+                                        .filter_map(|a| a.ok())
+                                        .find(|a| a.key.as_ref() == "val")
+                                    {
+                                        let val = val.value.to_lowercase();
+                                        if val == "tx" {
+                                            shape.cur_style.link_color_hint = Some("tx".to_string());
+                                        }
+                                    }
+                                }
+                            }
                             _ => {}
                         }
                     }

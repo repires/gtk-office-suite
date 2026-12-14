@@ -67,6 +67,10 @@ pub struct RunStyle {
     pub code: bool,
     /// Hyperlink target.
     pub link: Option<String>,
+    /// Hyperlink color hint from `ahyp:hlinkClr val="tx"`.
+    /// When `Some`, the run's hyperlink text should be drawn in the
+    /// theme hyperlink color regardless of other color settings.
+    pub link_color_hint: Option<String>,
     /// Font family name; None is the document's default.
     pub font_family: Option<String>,
     /// Font size in half-points (24 is 12pt); None is the default.

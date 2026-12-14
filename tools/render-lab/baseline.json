@@ -600,5 +600,10 @@
     "A": "amber",
     "B": "amber",
     "C": "amber"
+  },
+  "decks/hyperlink-test": {
+    "A": "green",
+    "B": "green",
+    "C": "green"
   }
 }
