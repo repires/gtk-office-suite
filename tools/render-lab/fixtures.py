@@ -920,16 +920,21 @@ def tables(img=None):
     # Calc scales wide sheets down so all columns fit across one page width,
     # fitting far more rows onto page 1 than the editor's 100% on-screen grid.
     # Keep cells, rows and text simple to isolate fit-to-width print scaling.
+    # Use OCR-friendly text: NATO phonetic for headers, Row/Col for data.
     ws.page_setup.paperSize = ws.PAPERSIZE_A4
     ws.page_setup.orientation = "landscape"
     ws.page_setup.fitToWidth = 1
     ws.page_setup.fitToHeight = 0
     ws.sheet_properties.pageSetUpPr.fitToPage = True
+    phonetic = [
+        "Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot",
+        "Golf", "Hotel", "India", "Juliett", "Kilo", "Lima",
+    ]
     for c, col in enumerate([chr(ord("A") + i) for i in range(12)], start=1):
         ws.column_dimensions[col].width = 18
-        ws.cell(1, c, f"Header {col}")
+        ws.cell(1, c, f"Header {phonetic[c-1]}")
         for r in range(2, 22):
-            ws.cell(r, c, f"R{r}C{c}")
+            ws.cell(r, c, f"Row{r}Col{c}")
     save(
         wb,
         "fit-to-width",
