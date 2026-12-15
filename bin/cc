@@ -1,0 +1,38 @@
+#!/bin/bash
+IS_MUSL=0
+for arg in "$@"; do
+    case "$arg" in
+        -L*/rustlib/x86_64-unknown-linux-musl*) IS_MUSL=1 ;;
+    esac
+done
+echo "MUSL=$IS_MUSL ARGS=$@" >> /tmp/cc-args.log
+
+ARGS=()
+for arg in "$@"; do
+    case "$arg" in
+        -m64|-fuse-ld=*|-nostartfiles)
+            ;;
+        -Wl,*)
+            rest="${arg#-Wl,}"
+            IFS=',' read -ra parts <<< "$rest"
+            for p in "${parts[@]}"; do
+                case "$p" in
+                    --nodefaultlibs|-nodefaultlibs|--emulation*) ;;
+                    *) ARGS+=("$p") ;;
+                esac
+            done
+            ;;
+        --nodefaultlibs|-nodefaultlibs)
+            ;;
+        -B*)
+            ARGS+=("-L${arg#-B}")
+            ;;
+        *)
+            ARGS+=("$arg")
+            ;;
+    esac
+done
+echo "FINAL_ARGS=${ARGS[*]}" >> /tmp/cc-args.log
+
+LD=/home/dev/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld
+exec "$LD" -L/home/dev/lib --allow-shlib-undefined "${ARGS[@]}"
