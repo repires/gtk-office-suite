@@ -114,6 +114,7 @@ jobs:
           load: true
           tags: gui-test
           cache-from: type=gha,scope=gui-test
+          driver: docker
 
       - name: Build render-lab image
         if: steps.scope.outputs.run == 'true'
@@ -125,6 +126,7 @@ jobs:
           tags: render-lab
           build-args: BASE=gui-test
           cache-from: type=gha,scope=render-lab
+          driver: docker
 
       - name: Cache cargo
         if: steps.scope.outputs.run == 'true'
