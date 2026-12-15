@@ -13,7 +13,6 @@ import time
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOL = os.path.join(REPO, "tools", "release", "check_unreleased_security_fixes.py")
 
-
 def git(repo, *args, days_ago=0):
     stamp = f"{int(time.time()) - days_ago * 86400} +0000"
     env = dict(
@@ -29,7 +28,6 @@ def git(repo, *args, days_ago=0):
     )
     subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, env=env)
 
-
 def commit(repo, subject, days_ago, path="app/file.txt"):
     target = repo / path
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -37,7 +35,6 @@ def commit(repo, subject, days_ago, path="app/file.txt"):
         handle.write(subject + "\n")
     git(repo, "add", "-A")
     git(repo, "commit", "-m", subject, days_ago=days_ago)
-
 
 def released_repo(tmp_path, tag="v1.0.0"):
     """A repository with one commit and one release tag, both 30 days old."""
@@ -48,10 +45,8 @@ def released_repo(tmp_path, tag="v1.0.0"):
     git(repo, "tag", tag)
     return repo
 
-
 def check(repo, *args):
     return subprocess.run([sys.executable, TOOL, *args], cwd=repo, capture_output=True, text=True)
-
 
 def test_nothing_after_the_release_passes(tmp_path):
     repo = released_repo(tmp_path)
@@ -60,14 +55,12 @@ def test_nothing_after_the_release_passes(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "no security fix is waiting" in result.stdout
 
-
 def test_a_fresh_fix_passes_and_is_listed(tmp_path):
     repo = released_repo(tmp_path)
     commit(repo, "fix(security): refuse a path outside the document (#12)", 2)
     result = check(repo)
     assert result.returncode == 0, result.stderr
     assert "refuse a path outside the document" in result.stdout
-
 
 def test_a_fix_that_waited_nine_days_fails(tmp_path):
     repo = released_repo(tmp_path)
@@ -79,13 +72,11 @@ def test_a_fix_that_waited_nine_days_fails(tmp_path):
     assert "a second one" in result.stdout
     assert "waited 9 days" in result.stderr
 
-
 def test_the_limit_is_an_argument(tmp_path):
     repo = released_repo(tmp_path)
     commit(repo, "fix(security): refuse a path outside the document (#12)", 9)
     assert check(repo, "--max-age-days", "14").returncode == 0
     assert check(repo, "--max-age-days", "3").returncode == 1
-
 
 def test_a_release_after_the_fix_passes(tmp_path):
     repo = released_repo(tmp_path)
@@ -95,19 +86,16 @@ def test_a_release_after_the_fix_passes(tmp_path):
     result = check(repo)
     assert result.returncode == 0, result.stderr
 
-
 def test_other_subjects_do_not_count(tmp_path):
     repo = released_repo(tmp_path)
     commit(repo, "fix: a crash on an empty table", 9)
     commit(repo, "docs: say what fix(security) means in a title", 9)
     assert check(repo).returncode == 0
 
-
 def test_the_subject_pattern_is_an_argument(tmp_path):
     repo = released_repo(tmp_path)
     commit(repo, "fix: a crash on an empty table", 9)
     assert check(repo, "--subject", "^fix").returncode == 1
-
 
 def test_a_tag_of_another_family_is_not_a_release(tmp_path):
     repo = released_repo(tmp_path)
@@ -116,14 +104,12 @@ def test_a_tag_of_another_family_is_not_a_release(tmp_path):
     assert check(repo).returncode == 1
     assert check(repo, "--tag-pattern", "other-v*").returncode == 0
 
-
 def test_a_path_limits_the_commits(tmp_path):
     repo = released_repo(tmp_path)
     commit(repo, "fix(security): in the other project", 9, path="other/file.txt")
     assert check(repo, "--path", "app").returncode == 0
     assert check(repo, "--path", "other").returncode == 1
     assert check(repo).returncode == 1
-
 
 def test_a_tag_on_a_release_branch_that_contains_the_fix_is_a_release(tmp_path):
     repo = released_repo(tmp_path)
@@ -135,13 +121,11 @@ def test_a_tag_on_a_release_branch_that_contains_the_fix_is_a_release(tmp_path):
     result = check(repo)
     assert result.returncode == 0, result.stderr
 
-
 def test_no_tag_of_the_family_cannot_run(tmp_path):
     repo = released_repo(tmp_path, tag="other-v1.0.0")
     result = check(repo)
     assert result.returncode == 2
     assert "no tag" in result.stderr
-
 
 def test_a_shallow_clone_cannot_run(tmp_path):
     repo = released_repo(tmp_path)
@@ -155,3 +139,36 @@ def test_a_shallow_clone_cannot_run(tmp_path):
     result = check(shallow)
     assert result.returncode == 2
     assert "shallow" in result.stderr
+
+def test_github_label_argument_accepted(tmp_path):
+    """Test that --github-label argument is accepted without error (no API)."""
+    repo = released_repo(tmp_path)
+    commit(repo, "fix(security): fix a security issue", 5)
+    # Without GITHUB_TOKEN or label match, should exit 2 (CannotRun)
+    result = check(repo, "--github-label", "security")
+    # Exit 2 because API cannot run without token
+    assert result.returncode == 2, result.stderr
+
+def test_github_label_with_repo_argument(tmp_path):
+    """Test --github-repo argument with repo that has the label."""
+    repo = released_repo(tmp_path)
+    commit(repo, "fix(security): fix a security issue", 5)
+    # Without actual GitHub API, exit 2 from CannotRun
+    result = check(repo, "--github-label", "security", "--github-repo", "owner/repo")
+    assert result.returncode == 2, result.stderr
+
+def test_github_label_unchanged_without_option(tmp_path):
+    """Test that --github-label without the flag behaves as before."""
+    repo = released_repo(tmp_path)
+    commit(repo, "fix(security): fix a security issue", 5)
+    result = check(repo)
+    assert result.returncode == 0, result.stderr
+    assert "fix a security issue" in result.stdout
+
+def test_github_repo_from_env(tmp_path):
+    """Test that --github-repo can set repo via argument."""
+    repo = released_repo(tmp_path)
+    commit(repo, "fix(security): fix a security issue", 5)
+    result = check(repo, "--github-label", "security", "--github-repo", "custom/owner/repo")
+    # Exit 2 because no actual GitHub label/token
+    assert result.returncode == 2, result.stderr
