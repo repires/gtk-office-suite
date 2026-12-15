@@ -105,6 +105,16 @@ jobs:
       - uses: docker/setup-buildx-action@v4.4.1
         if: steps.scope.outputs.run == 'true'
 
+      - name: Build gui-test image
+        if: steps.scope.outputs.run == 'true'
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: tests/gui/container
+          file: tests/gui/container/Containerfile
+          load: true
+          tags: gui-test
+          cache-from: type=gha,scope=gui-test
+
       - name: Build render-lab image
         if: steps.scope.outputs.run == 'true'
         uses: docker/build-push-action@v7.4.0
@@ -113,7 +123,7 @@ jobs:
           file: tools/render-lab/Containerfile
           load: true
           tags: render-lab
-          build-args: BASE=ghcr.io/${{ github.repository }}/gui-test:main
+          build-args: BASE=gui-test
           cache-from: type=gha,scope=render-lab
 
       - name: Cache cargo
