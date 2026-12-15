@@ -3,6 +3,7 @@
 
     check_unreleased_security_fixes.py [--tag-pattern GLOB] [--subject REGEX]
         [--max-age-days N] [--ref REF] [--path PATH ...]
+        [--github-label LABEL] [--github-repo OWNER/REPO]
 
 A security fix that is merged and in no release protects nobody who installs
 a published build, and nothing else says that a release is due. This check
@@ -27,10 +28,14 @@ Only the standard library and `git` are needed.
 """
 
 import argparse
+import json
+import os
 import re
 import subprocess
 import sys
 import time
+import urllib.request
+import urllib.parse
 
 DAY = 24 * 60 * 60
 
@@ -49,28 +54,93 @@ def git(*args: str) -> str:
 def newest_tag(ref: str, pattern: str) -> str:
     if git("rev-parse", "--is-shallow-repository").strip() == "true":
         raise CannotRun("this is a shallow clone; the check needs the full history and the tags")
-    result = subprocess.run(
-        ["git", "describe", "--tags", "--abbrev=0", "--match", pattern, ref],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
+    try:
+        result = git("describe", "--tags", "--abbrev=0", "--match", pattern, ref)
+    except CannotRun:
         raise CannotRun(f"{ref} contains no tag that matches {pattern!r}")
-    return result.stdout.strip()
+    return result.strip()
 
 
-def unreleased(ref: str, tag: str, pattern: str, subject: re.Pattern, paths: list[str]) -> list[tuple[str, int, str]]:
-    """(sha, commit time, subject) of each matching commit in no tag of the family, oldest first."""
+def unreleased(ref: str, tag: str, pattern: str, subject: re.Pattern, paths: list[str], extra_commits: set[str] | None = None) -> list[tuple[str, int, str]]:
+    """(sha, commit time, subject) of each matching commit in no tag of the family, oldest first.
+    
+    `extra_commits` (PR merge SHAs) pass through the same subject, path and
+    tag-containment filters as titled commits.
+    """
     log = git("log", "--reverse", "--format=%H%x09%ct%x09%s", f"{tag}..{ref}", "--", *paths)
     found = []
+    seen = set()
     for line in log.splitlines():
         sha, committed, title = line.split("\t", 2)
+        if sha in seen:
+            continue
+        seen.add(sha)
         if not subject.search(title):
             continue
         if git("tag", "--list", pattern, "--contains", sha).strip():
             continue
         found.append((sha, int(committed), title))
+    extra_commits = extra_commits or set()
+    for sha in extra_commits:
+        if sha in seen:
+            continue
+        # Must lie between tag and ref
+        try:
+            git("merge-base", "--is-ancestor", tag, sha)
+            git("merge-base", "--is-ancestor", sha, ref)
+        except CannotRun:
+            continue
+        try:
+            title = git("show", "-s", "--format=%s", sha).strip()
+            committed = int(git("show", "-s", "--format=%ct", sha).strip())
+        except CannotRun:
+            continue
+        if not subject.search(title):
+            continue
+        changed = git("diff-tree", "--no-commit-id", "--name-only", "-r", sha, "--", *paths)
+        if not changed.strip():
+            continue
+        if git("tag", "--list", pattern, "--contains", sha).strip():
+            continue
+        found.append((sha, committed, title))
+    found.sort(key=lambda item: item[1])
     return found
+
+
+def get_github_pr_commits(github_repo: str, label: str) -> set[str]:
+    """Return merge commit SHAs of merged PRs carrying `label`."""
+    token = os.environ.get("GH_TOKEN", "")
+    recorded = os.environ.get("SECURITY_CHECK_GITHUB_RESPONSE_FILE")
+    if recorded:
+        with open(recorded) as fh:
+            data = json.load(fh)
+    else:
+        url = f"https://api.github.com/repos/{github_repo}/pulls"
+        params = {
+            "state": "closed",
+            "labels": label,
+            "sort": "merged",
+            "direction": "desc",
+            "per_page": "100",
+        }
+        req = urllib.request.Request(
+            url + "?" + urllib.parse.urlencode(params),
+            headers={
+                "Authorization": f"token {token}",
+                "User-Agent": "gtk-office-suite/security-fix-check",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=30) as response:
+                data = json.loads(response.read())
+        except Exception as exc:
+            print(f"check_unreleased_security_fixes: GitHub query failed: {exc}", file=sys.stderr)
+            sys.exit(2)
+    shas: set[str] = set()
+    for pr in data:
+        if pr.get("merged") and pr.get("merge_commit_sha"):
+            shas.add(pr["merge_commit_sha"])
+    return shas
 
 
 def main(argv: list[str]) -> int:
@@ -84,7 +154,20 @@ def main(argv: list[str]) -> int:
     )
     parser.add_argument("--ref", default="HEAD", help="branch to read (default: HEAD)")
     parser.add_argument("--path", action="append", default=[], help="only commits that change this path (repeatable)")
+    parser.add_argument("--github-label", default=None, help="also treat merged PRs with this label as security fixes")
+    parser.add_argument(
+        "--github-repo",
+        default=os.environ.get("GITHUB_REPOSITORY", ""),
+        help="repository for the GitHub API (default: GITHUB_REPOSITORY env var)",
+    )
     args = parser.parse_args(argv[1:])
+
+    extra_commits: set[str] = set()
+    if args.github_label:
+        if not args.github_repo:
+            print("check_unreleased_security_fixes: --github-label needs --github-repo (or GITHUB_REPOSITORY)", file=sys.stderr)
+            return 2
+        extra_commits = get_github_pr_commits(args.github_repo, args.github_label)
 
     try:
         subject = re.compile(args.subject, re.IGNORECASE)
@@ -93,7 +176,7 @@ def main(argv: list[str]) -> int:
         return 2
     try:
         tag = newest_tag(args.ref, args.tag_pattern)
-        waiting = unreleased(args.ref, tag, args.tag_pattern, subject, args.path)
+        waiting = unreleased(args.ref, tag, args.tag_pattern, subject, args.path, extra_commits)
     except CannotRun as error:
         print(f"check_unreleased_security_fixes: {error}", file=sys.stderr)
         return 2
