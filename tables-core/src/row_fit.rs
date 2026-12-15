@@ -103,7 +103,7 @@ where
                 }
                 continue;
             }
-            need = need.max(layout.pixel_height + if fit { FIT_ROW_PAD } else { GROW_ROW_PAD });
+            need = need.max(layout.pixel_height.floor() + if fit { FIT_ROW_PAD } else { GROW_ROW_PAD });
         }
         if need > 0.0 {
             sheet.row_heights[r] = need;
