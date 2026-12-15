@@ -354,8 +354,7 @@ pub fn fit_like_impress(inner_h: f64, allowance: f64, base_pt: Option<f64>, stor
     if first >= 1.0 {
         return full;
     }
-    if let Some(kept) = stored.filter(|a| a.font_scale >= 0.999 && a.line_reduction > 0.0 && a.line_reduction <= 0.2) {
-        let kept = Autofit { font_scale: 1.0, ..kept };
+    if let Some(kept) = stored.filter(|a| a.font_scale > 0.0 && a.font_scale <= 1.0 && a.line_reduction >= 0.0 && a.line_reduction <= 1.0) {
         if fit_of(measure(kept)) >= 1.0 {
             return kept;
         }
@@ -976,5 +975,25 @@ mod tests {
         }
         assert_eq!(Spacing::Lines(0.2).resolve(50.0), 10.0);
         assert_eq!(Spacing::Units(7.0).resolve(50.0), 7.0);
+    }
+
+    #[test]
+    fn stored_autofit_font_scale_below_one_is_honored_when_it_fits() {
+        // Regression test for issue #1399: a normAutofit with fontScale="90000"
+        // (0.9) and no lnSpcReduction (0.0) should be kept when the text fits
+        // at that scale, rather than searching for a different scale.
+        // The old filter required font_scale >= 0.999, which rejected 0.9.
+        let mut measure = |a: Autofit| 5.0 * 20.0 * a.font_scale * (1.0 - a.line_reduction);
+        // Content at full size (1.0) with full spacing = 100.0, doesn't fit in 90 pt box
+        // At font_scale=0.9, line_reduction=0.0: 5 * 18 * 0.9 = 81.0, fits in 90
+        let stored = Autofit { font_scale: 0.9, line_reduction: 0.0 };
+        let got = fit_like_impress(90.0, 1.417, Some(20.0), Some(stored), &mut measure);
+        assert_eq!(got, stored, "stored 90% scale kept when it fits");
+        // Without stored, the search finds something else
+        let searched = fit_like_impress(90.0, 1.417, Some(20.0), None, &mut measure);
+        assert!(searched != stored, "search gives different result when no stored");
+        // A stored fit that no longer fits is searched past
+        let tight = fit_like_impress(80.0, 1.417, Some(20.0), Some(stored), &mut measure);
+        assert!(tight.font_scale < stored.font_scale, "too small box searches past stored");
     }
 }

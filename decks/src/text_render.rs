@@ -595,6 +595,7 @@ fn place_inner(
         y += h + after;
     }
     let content_h = y.max(tallest);
+    content_h = content_h.min(inner_h);
     let dy = body.anchor.offset(inner_h, content_h);
     for p in &mut placed {
         p.x += bx + l;
