@@ -391,8 +391,17 @@ fn place_inner(
             Marker { layout: ml, x: mx, dy }
         });
         // The paragraph's height as Impress counts it: its first line,
-        // then Pango's pitch for each line after.
-        let h = first_h + layout.pixel_size().1 as f64 - line_h;
+        // then Pango's pitch for each line after, unrounded. The layout's
+        // pixel height rounds to the nearest pixel and a line's pixel
+        // extents round outward, so where the font is not hinted (a PDF,
+        // or GTK's own unhinted text) they differ and every paragraph came
+        // up a pixel short: the HR pay report's 15 pt bullets drew 17 pt
+        // apart where Impress draws 18, 11 pt high by the slide's foot
+        // (#1385).
+        let h = layout.line_readonly(0)
+            .map_or(first_h + layout.pixel_size().1 as f64 - line_h, |l| {
+                l.extents().1.height() as f64 / pango::SCALE as f64
+            });
         if column + 1 < count && y > 0.0 && y + h > inner_h {
             tallest = tallest.max(y);
             column += 1;
