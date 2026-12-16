@@ -920,6 +920,9 @@ def tables(img=None):
     # Calc scales wide sheets down so all columns fit across one page width,
     # fitting far more rows onto page 1 than the editor's 100% on-screen grid.
     # Keep cells, rows and text simple to isolate fit-to-width print scaling.
+    # Use simple lowercase alphanumeric tokens (r1c1..r21c12) that Tesseract
+    # reads consistently, avoiding the "Header X" split-word ambiguity and
+    # uppercase misreads that caused lost_lines=1 in compare_ocr.
     ws.page_setup.paperSize = ws.PAPERSIZE_A4
     ws.page_setup.orientation = "landscape"
     ws.page_setup.fitToWidth = 1
@@ -927,9 +930,9 @@ def tables(img=None):
     ws.sheet_properties.pageSetUpPr.fitToPage = True
     for c, col in enumerate([chr(ord("A") + i) for i in range(12)], start=1):
         ws.column_dimensions[col].width = 18
-        ws.cell(1, c, f"Header {col}")
+        ws.cell(1, c, f"hdr{c}")
         for r in range(2, 22):
-            ws.cell(r, c, f"R{r}C{c}")
+            ws.cell(r, c, f"r{r}c{c}")
     save(
         wb,
         "fit-to-width",
