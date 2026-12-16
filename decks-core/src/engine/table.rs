@@ -327,9 +327,11 @@ impl TableData {
     /// fit what wraps. They are not first stretched to the frame:
     /// PowerPoint stores the frame at the size its rows grew to, so
     /// stretching the stated heights to it and then growing them again
-    /// for their text doubled a header row (#1409). A frame taller than
-    /// the rows need (a table made taller here) shares the rest out by the
-    /// stated heights.
+    /// for their text doubled a header row (#1409). A frame taller than the
+    /// rows need does not stretch them either: a file that stores least
+    /// heights in a tall frame (a Google Slides export) keeps the gap
+    /// under the table, rather than every rule drifting down by its share
+    /// of the slack, as Impress leaves it.
     pub fn laid_out_rows(&self, w: f64, h: f64, mut needed: impl FnMut(usize, usize, f64) -> Option<f64>) -> Vec<f64> {
         let (cols, fitted) = self.fitted(w, h);
         let col_sum: f64 = self.col_widths.iter().sum();
@@ -350,12 +352,7 @@ impl TableData {
             }
         }
         let natural: f64 = rows.iter().sum();
-        let stated: f64 = self.row_heights.iter().sum();
-        if natural < h && stated > 0.0 {
-            for (row_h, s) in rows.iter_mut().zip(&self.row_heights) {
-                *row_h += (h - natural) * s / stated;
-            }
-        } else if natural > h && natural <= h * FRAME_OVERSHOOT {
+        if natural > h && natural <= h * FRAME_OVERSHOOT {
             // Rows a little taller than the frame are our text measuring a
             // little taller than PowerPoint's, which stored the frame at the
             // height the rows grew to: they keep their shares and the
@@ -457,9 +454,10 @@ mod tests {
         assert!((rows[0] - 34.0 * 40.0 / 44.0).abs() < 1e-9 && (rows.iter().sum::<f64>() - 40.0).abs() < 1e-9, "{rows:?}");
         let rows = t.laid_out_rows(100.0, 40.0, |r, _, _| (r == 0).then_some(50.0));
         assert_eq!(rows, vec![50.0, 10.0]);
-        // A frame taller than the rows need shares the rest out.
+        // A frame taller than the rows need does not stretch them: the
+        // table ends where its rows do, as Impress leaves the gap.
         let rows = t.laid_out_rows(100.0, 60.0, |r, _, _| (r == 0).then_some(30.0));
-        assert_eq!(rows, vec![40.0, 20.0]);
+        assert_eq!(rows, vec![30.0, 10.0]);
         // The stated heights are in the columns' units.
         let rows = t.laid_out_rows(50.0, 10.0, |_, _, _| None);
         assert_eq!(rows, vec![5.0, 5.0]);
