@@ -149,11 +149,13 @@ impl ParaStyle {
     pub const DEFAULT_TAB: f64 = 96.0;
 
     /// The shortest interval default tab stops are set at, in model units
-    /// (about 0.005 in). Pango finds a tab's stop by counting stops from
+    /// (about 0.0005 in). Pango finds a tab's stop by counting stops from
     /// the line's start, so a line costs its width over the interval: at
     /// the 10 EMU a file may state that was 900,000 steps for a line as
     /// wide as the slide, and seconds for a box of a few thousand lines.
-    pub const MIN_TAB: f64 = 0.5;
+    /// A floor of 0.05 model units (~476 EMU) still caps the worst case
+    /// at ~19k steps/line while allowing smaller legitimate intervals.
+    pub const MIN_TAB: f64 = 0.05;
 
     /// The distance between this paragraph's default tab stops: the
     /// file's, no shorter than `MIN_TAB`, and one inch where it states
