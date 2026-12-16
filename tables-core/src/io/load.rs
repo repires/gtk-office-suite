@@ -1110,6 +1110,33 @@ mod tests {
     }
 
     #[test]
+    fn xlsx_row_ht_without_custom_height_is_the_rows_height() {
+        // The planning inspectorate's release sheet (real-planning-inspectorate-
+        // management-information-app) fits every row it uses and marks none
+        // `customHeight`: 18 pt on the title row, 15.5 pt on the note rows,
+        // a 14.5 pt sheet default for the blank rows between them.
+        // LibreOffice prints that grid — 24 px, 20 px, 20 px, 19 px, ...
+        let styles = r#"<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cellXfs count="1"><xf/></cellXfs></styleSheet>"#;
+        let body = r#"<sheetFormatPr defaultRowHeight="14.5"/>
+            <sheetData>
+                <row r="1" ht="18"><c r="A1"><v>1</v></c></row>
+                <row r="2" ht="15.5"><c r="A2"><v>2</v></c></row>
+                <row r="4" ht="15.5"><c r="A4"><v>4</v></c></row>
+                <row r="5" ht="14.5" customHeight="1"><c r="A5"><v>5</v></c></row>
+            </sheetData>"#;
+        let path = protection_fixture(styles, &[("Fitted", body)]);
+        let (_, sheets) = load_workbook(path.to_str().unwrap()).unwrap();
+        let sheet = &sheets[0];
+        assert_eq!(sheet.row_height(0), 24.0, "18 pt fits as Calc draws it, marked or not");
+        assert_eq!(sheet.row_height(1), 20.0, "15.5 pt");
+        assert_eq!(sheet.row_height(2), 19.0, "absent row keeps the sheet default");
+        assert_eq!(sheet.row_height(3), 20.0, "15.5 pt again");
+        assert_eq!(sheet.row_height(4), 19.0, "a hand-set height at the default is its own");
+        assert!(sheet.grow_rows.contains(&2), "the blank row still grows to a wrapped cell");
+        assert!(!sheet.grow_rows.contains(&0) && !sheet.grow_rows.contains(&1), "a fitted row is not grown");
+    }
+
+    #[test]
     fn xlsx_imports_cell_protection_on_later_sheets_and_blank_cells() {
         use crate::sheet::CellProtection;
         let styles = r#"<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">

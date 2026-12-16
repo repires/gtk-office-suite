@@ -701,7 +701,24 @@ pub fn read_sheet_props_from_xlsx(
                 let tag = tag.split('>').next().unwrap_or("").trim_end_matches('/');
                 let hidden = xml_bool_attr(tag, "hidden");
                 let custom_height = xml_bool_attr(tag, "customHeight");
-                if !hidden && !custom_height {
+                // Calc and Excel draw a row at its `ht` whether or not the
+                // file marks it `customHeight`: the flag records a hand-set
+                // height, not the height's authority. The planning
+                // inspectorate's sheet fits every row it uses and marks none
+                // of them, and LibreOffice prints each at its `ht` (18 pt
+                // row 1 at 24 px, 15.5 pt rows at 20 px) — read only where
+                // `customHeight` sits, the app grew them to its own line
+                // metrics and ran its grid 5 % past the print (#1328).
+                //
+                // A row at the sheet's own default height is not one of
+                // those: it has no height of its own, so it keeps the fit
+                // path that grows a wrapped cell's lines (load.rs).
+                let stored_height = xml_attr(tag, "ht")
+                    .and_then(|v| v.parse::<f64>().ok())
+                    .filter(|h| h.is_finite() && *h >= 0.0)
+                    .map(height_points_to_pixels)
+                    .filter(|px| custom_height || Some(*px) != props.default_row_height);
+                if !hidden && stored_height.is_none() {
                     continue;
                 }
                 if let Some(r) = xml_attr(tag, "r").and_then(|v| v.parse::<usize>().ok()) {
@@ -711,14 +728,8 @@ pub fn read_sheet_props_from_xlsx(
                         if hidden {
                             props.hidden_rows.insert(r - 1); // 1-based → 0-based
                         }
-                        if custom_height {
-                            if let Some(px) = xml_attr(tag, "ht")
-                                .and_then(|v| v.parse::<f64>().ok())
-                                .filter(|h| h.is_finite() && *h >= 0.0)
-                                .map(height_points_to_pixels)
-                            {
-                                props.row_heights.insert(r - 1, px);
-                            }
+                        if let Some(px) = stored_height {
+                            props.row_heights.insert(r - 1, px);
                         }
                     }
                 }
