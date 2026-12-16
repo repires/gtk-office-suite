@@ -1,0 +1,1 @@
+- Decks: a line break written with a type size of its own (an `<a:br>` carrying an `a:rPr sz=`) sizes the empty line it opens, as Impress does; an 11pt break between a title and its subtitle no longer hangs at the title's height (#1399).

@@ -602,3 +602,35 @@ def decks(img):
     sh = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(5), Inches(2.5), Inches(3), Inches(2))
     sh.rotation = 30
     save(p, "rotation", "A rectangle rotated 30 degrees clockwise")
+
+    # DCK-004, reduced from the SD annual questionnaire's title (#1399):
+    # one 53pt paragraph on two lines, a break of its own sized 11pt between
+    # them, and a 31pt bold subtitle in the same paragraph. Impress draws the
+    # empty line at 11pt and the subtitle under it; ours drew the empty line
+    # at the title's size and pushed the subtitle 42px (31pt) down. The
+    # subtitle sits where the break is measured, so one line compares it.
+
+    def sized_break(para, pt):
+        """A break carrying a type size of its own, as the pptx does."""
+        from lxml import etree
+
+        br = etree.SubElement(para._p, qn("a:br"))
+        rpr = etree.SubElement(br, qn("a:rPr"))
+        rpr.set("sz", str(int(pt * 100)))
+
+    p = deck()
+    s = p.slides.add_slide(p.slide_layouts[6])
+    tb = s.shapes.add_textbox(Inches(1.1), Inches(1.5), Inches(10), Inches(4.8)).text_frame
+    fixed_box(tb)
+    para = tb.paragraphs[0]
+    for line in ("Staffing Support Division", "annual Questionnaire results"):
+        run = para.add_run()
+        run.text = line
+        run.font.size, run.font.name = Pt(53), "Arial"
+        sized_break(para, 53)
+    sized_break(para, 11)
+    sub = para.add_run()
+    sub.text = "Satisfaction with PSC Staffing Support Services"
+    sub.font.size, sub.font.bold = Pt(31), True
+    save(p, "questionnaire-break-sized-11pt",
+         "A 53pt title on two lines, an empty line at 11pt, then a 31pt bold subtitle in the same paragraph")

@@ -160,3 +160,38 @@ fn a_break_that_opens_a_paragraph_keeps_its_own_size() {
     assert_eq!(looks[1].1, Some(108), "the text's 54pt: {looks:?}");
     assert!(looks[0].2, "the break otherwise looks like its text: {looks:?}");
 }
+
+/// A break written inside the text with a type size of its own keeps that
+/// size, and the empty line it opens stands at it: the SD annual
+/// questionnaire's title is a 53 pt line, an 11 pt `<a:br/>` and a 31 pt
+/// subtitle, and Impress draws the empty line 11 pt tall. Written on the
+/// run before it, as every break is, ours drew the empty line 53 pt and
+/// pushed the subtitle 42 px down (#1399).
+#[test]
+fn a_break_inside_the_text_keeps_its_own_size() {
+    let dir = tempfile::tempdir().unwrap();
+    let ours = dir.path().join("ours.pptx");
+    write_pptx(ours.to_str().unwrap(), &Deck::new()).unwrap();
+    let big = r#"<a:rPr lang="en-CA" sz="5300" dirty="0"/>"#;
+    let slide = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="7" name="Title 1"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="549328" y="2534443"/><a:ext cx="9259690" cy="1789113"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r>{big}<a:t>Staffing Support Division</a:t></a:r><a:br>{big}</a:br><a:r>{big}<a:t>annual Questionnaire results</a:t></a:r><a:br><a:rPr lang="en-CA" sz="1100" dirty="0"/></a:br><a:r><a:rPr lang="en-CA" sz="3100" b="1" dirty="0"/><a:t>Satisfaction with PSC Staffing Support Services</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:overrideClrMapping/></p:clrMapOvr></p:sld>
+"#
+    );
+    let path = replace(&ours, "ppt/slides/slide1.xml", &slide);
+    let d = read_pptx(path.to_str().unwrap()).unwrap();
+    let SlideObject::TextBox { runs, .. } = &d.slides[0].objects[0] else { unreachable!() };
+    let looks: Vec<(&str, Option<u16>)> = runs.iter().map(|r| (r.text.as_str(), r.style.font_size_hp)).collect();
+    assert_eq!(looks.len(), 4, "the break of its own is a run of its own: {looks:?}");
+    // The break as big as the text it breaks stays on the run before it.
+    assert_eq!(looks[0].0, format!("Staffing Support Division{LINE_BREAK}"));
+    assert_eq!(looks[0].1, Some(106), "the 53 pt line: {looks:?}");
+    // The one sized 11 pt of its own is the empty line between the two.
+    assert_eq!(looks[1].0, "annual Questionnaire results", "no break of its own here: {looks:?}");
+    assert_eq!(looks[2].0, LINE_BREAK.to_string());
+    assert_eq!(looks[2].1, Some(22), "the break's own 11 pt: {looks:?}");
+    assert_eq!(looks[3].0, "Satisfaction with PSC Staffing Support Services");
+    assert_eq!(looks[3].1, Some(62), "the subtitle's 31 pt: {looks:?}");
+    // The paragraph is still one, and its text is unchanged.
+    assert_eq!(text_of(&d), format!("Staffing Support Division{LINE_BREAK}annual Questionnaire results{LINE_BREAK}Satisfaction with PSC Staffing Support Services"));
+}

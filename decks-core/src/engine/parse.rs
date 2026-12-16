@@ -84,6 +84,9 @@ struct PendingShape {
     pending_breaks: usize,
     /// Inside an `a:br` element: its `a:rPr` is the break's own look.
     in_br: bool,
+    /// Inside an `a:br` element carrying an `a:rPr` of its own, whatever
+    /// the break it belongs to.
+    br_has_rpr: bool,
     /// The look a run of breaks alone gives itself (`a:br`'s own `a:rPr`),
     /// by the run's index: Impress sizes the empty line by it.
     break_looks: Vec<(usize, RunStyle)>,
@@ -124,11 +127,42 @@ impl PendingShape {
     /// Keep the look of the `a:br` being read as its run's own, when the
     /// break is a run of its own (a box opening on an empty line).
     fn note_break_look(&mut self) {
+        if !self.in_br {
+            return;
+        }
         let k = self.runs.len().wrapping_sub(1);
         let alone = self.runs.last().is_some_and(|r| r.text.chars().all(|c| c == super::LINE_BREAK || c == '\n'));
-        if self.in_br && alone && !self.break_looks.iter().any(|(i, _)| *i == k) {
+        if alone && !self.break_looks.iter().any(|(i, _)| *i == k) {
             self.break_looks.push((k, self.cur_style.clone()));
         }
+        self.br_has_rpr = true;
+    }
+
+    /// The `a:br` that just ended. A break written with a type size of
+    /// its own, differing from the run it was written on, takes that
+    /// size for the empty line it opens — Impress sizes such a line by
+    /// the break, not by the text before it — so it moves to a run of
+    /// its own and keeps its look there (`resolve` fills the rest of it
+    /// from the text either side). The questionnaire deck's title is a
+    /// 53 pt line, an 11 pt break and a 31 pt subtitle: ours drew the
+    /// empty line 53 pt, pushing the subtitle 42 px down (#1399).
+    fn end_line_break(&mut self) {
+        if !std::mem::take(&mut self.br_has_rpr) {
+            return;
+        }
+        let Some(own) = self.cur_style.font_size_hp else { return };
+        let Some(last) = self.runs.last_mut() else { return };
+        if last.style.font_size_hp.is_some_and(|hp| hp == own) {
+            return;
+        }
+        // Only the break this element wrote: the run's own text, then it.
+        let Some((i, super::LINE_BREAK)) = last.text.char_indices().next_back() else { return };
+        if i == 0 {
+            return;
+        }
+        last.text.truncate(i);
+        self.push_run(super::LINE_BREAK.to_string());
+        self.break_looks.push((self.runs.len().wrapping_sub(1), self.cur_style.clone()));
     }
 
     /// Blank paragraphs closing the text body, kept as lines. A top-anchored
@@ -186,35 +220,43 @@ impl PendingShape {
             .iter()
             .zip(&resolved)
             .enumerate()
-            .map(|(k, (r, own))| match own {
-                // The resolved look, with the run's own link: a link is
-                // never inherited, so the resolver does not carry it.
-                Some(style) => Run { text: r.text.clone(), style: RunStyle { link: r.style.link.clone(), ..style.clone() } },
-                // A run of breaks alone (`a:br` with no run before it in
-                // its paragraph, a title opening on an empty line) takes
-                // the look of the text it breaks, the next run's, else the
-                // one before: PowerPoint sizes the break as its paragraph's
-                // text. Left at the default size, an 18pt line led a 40pt
-                // title and the title's exact pitch was measured against
-                // it, spacing every line two and a half times too far
-                // apart (ccrm-dgpod's cover, shrunk to 75% where Impress
-                // draws 90%).
-                None if r.text.chars().all(|c| c == super::LINE_BREAK || c == '\n') => {
-                    let mut run = match resolved[k + 1..].iter().flatten().next().or_else(|| resolved[..k].iter().rev().flatten().next()) {
+            .map(|(k, (r, own))| {
+                let mut run = match own {
+                    // The resolved look, with the run's own link: a link is
+                    // never inherited, so the resolver does not carry it.
+                    Some(style) => Run { text: r.text.clone(), style: RunStyle { link: r.style.link.clone(), ..style.clone() } },
+                    // A run of breaks alone (`a:br` with no run before it in
+                    // its paragraph, a title opening on an empty line) takes
+                    // the look of the text it breaks, the next run's, else the
+                    // one before: PowerPoint sizes the break as its paragraph's
+                    // text. Left at the default size, an 18pt line led a 40pt
+                    // title and the title's exact pitch was measured against
+                    // it, spacing every line two and a half times too far
+                    // apart (ccrm-dgpod's cover, shrunk to 75% where Impress
+                    // draws 90%).
+                    None if r.text.chars().all(|c| c == super::LINE_BREAK || c == '\n') => match resolved[k + 1..]
+                        .iter()
+                        .flatten()
+                        .next()
+                        .or_else(|| resolved[..k].iter().rev().flatten().next())
+                    {
                         Some(style) => Run { text: r.text.clone(), style: style.clone() },
                         None => r.clone(),
-                    };
-                    // A break that sizes itself keeps its size: the HR
-                    // deck's cover title opens on a 40pt break over 54pt
-                    // text, and Impress draws that empty line 40pt tall
-                    // (ours stood 15pt taller, pushing the title down).
-                    if let Some((_, own)) = self.break_looks.iter().find(|(i, _)| *i == k).filter(|(_, own)| own.font_size_hp.is_some()) {
-                        run.style.font_size_hp = own.font_size_hp;
-                        run.style.font_size_cpt = own.font_size_cpt;
-                    }
-                    run
+                    },
+                    None => r.clone(),
+                };
+                // A break that sizes itself keeps its size, whichever of
+                // those looks it took: the HR deck's cover title opens on
+                // a 40pt break over 54pt text, and Impress draws that empty
+                // line 40pt tall (ours stood 15pt taller, pushing the title
+                // down); the questionnaire deck's 11pt break between a 53pt
+                // title and its 31pt subtitle sat 53pt tall, pushing the
+                // subtitle 42px down (#1399).
+                if let Some((_, own)) = self.break_looks.iter().find(|(i, _)| *i == k).filter(|(_, own)| own.font_size_hp.is_some()) {
+                    run.style.font_size_hp = own.font_size_hp;
+                    run.style.font_size_cpt = own.font_size_cpt;
                 }
-                None => r.clone(),
+                run
             })
             .collect();
         (runs, st.body_for(&self.line_paras))
@@ -513,6 +555,7 @@ pub fn read_pptx(path: &str) -> Result<Deck, String> {
                                     runs: Vec::new(),
                                     pending_breaks: 0,
                                     in_br: false,
+                                    br_has_rpr: false,
                                     break_looks: Vec::new(),
                                     cur_style: RunStyle::default(),
                                     x: None,
@@ -844,6 +887,7 @@ pub fn read_pptx(path: &str) -> Result<Deck, String> {
                         if name.as_ref() == "a:br" {
                             if let Some(shape) = current_shape.as_mut() {
                                 shape.in_br = false;
+                                shape.end_line_break();
                             }
                         }
                         if name.as_ref() == "p:cxnSp" {

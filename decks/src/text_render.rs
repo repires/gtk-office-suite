@@ -456,6 +456,26 @@ fn place_inner(
             ParaAlign::Right => layout.set_alignment(pango::Alignment::Right),
             ParaAlign::Justify => layout.set_justify(true),
         }
+        // A break that carries a type size of its own — an `a:br` with `a:rPr`
+        // — opens the empty line between the text either side, and Pango
+        // holds no items for an empty line inside a layout: a zero-width
+        // space after it gives that line the break's font and height,
+        // as the one at the end of the paragraph below. The questionnaire
+        // deck's title drew its 11 pt break 53 pt tall and pushed the 31 pt
+        // subtitle 42 px down (#1399).
+        let break_runs: Option<Vec<Run>> = para
+            .iter()
+            .enumerate()
+            .any(|(k, r)| k > 0 && r.text == decks_core::engine::LINE_BREAK)
+            .then(|| {
+                let mut runs = para.to_vec();
+                for r in &mut runs {
+                    if r.text == decks_core::engine::LINE_BREAK {
+                        r.text.push('\u{200B}');
+                    }
+                }
+                runs
+            });
         // An empty paragraph still has its runs' height: give it a space,
         // in the run its break was written in.
         if para_text.is_empty() {
@@ -472,13 +492,13 @@ fn place_inner(
             // Impress count it, so a centred title ending in `<a:br/>`
             // sits half a line higher. Pango ends the paragraph at a final
             // line separator; a zero-width space after it opens that line.
-            let mut runs = para.to_vec();
-            if let Some(last) = runs.last_mut() {
+            let mut runs = break_runs.unwrap_or_else(|| para.to_vec());
+            if let Some(last) = runs.last_mut().filter(|r| !r.text.ends_with('\u{200B}')) {
                 last.text.push('\u{200B}');
             }
             set_styled_text(&layout, &format!("{para_text}\u{200B}"), &runs, text_scale);
         } else {
-            set_styled_text(&layout, &para_text, para, text_scale);
+            set_styled_text(&layout, &para_text, break_runs.as_deref().unwrap_or(para.as_slice()), text_scale);
         }
         let line_h = layout
             .line_readonly(0)
