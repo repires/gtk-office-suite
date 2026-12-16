@@ -562,3 +562,20 @@ def decks(img):
     sh = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(5), Inches(2.5), Inches(3), Inches(2))
     sh.rotation = 30
     save(p, "rotation", "A rectangle rotated 30 degrees clockwise")
+
+    # DCK-###, line-spacing-variants: three 24pt paragraphs at 0.8x, 1.0x and 1.3x
+    # line spacing; the 2.6pt position delta in tier B vs 0.9pt in tier A for the
+    # real document "2024-09-05 Update - Backlog Reduction Leveraging Artificial Intelligence"
+    # is caused by line spacing differences. This fixture isolates the feature for testing.
+    p = deck()
+    s = p.slides.add_slide(p.slide_layouts[6])
+    for i, spacing in enumerate((0.8, 1.0, 1.3)):
+        tb = s.shapes.add_textbox(Inches(1), Inches(1 + i * 1.6), Inches(8), Inches(1.5)).text_frame
+        fixed_box(tb)
+        para = tb.paragraphs[0]
+        para.line_spacing = Pt(24 * spacing)
+        r = para.add_run()
+        r.text = f"Line spacing {spacing}x"
+        r.font.size = Pt(24)
+    save(p, "line-spacing-variants",
+         "Three 24pt paragraphs at 0.8x, 1.0x and 1.3x line spacing; position deltas measured against LibreOffice reference")
