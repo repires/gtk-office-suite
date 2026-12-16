@@ -176,6 +176,17 @@ fn first_line_size_px(
     text_scale: f64,
 ) -> f64 {
     let base = {
+/// A paragraph's height as `place_inner` counts it (`h` in whole pixels,
+/// its first line `first_h`), unrounded, as Impress measures. Whole pixels
+/// per line put a box that just holds its lines over at a small zoom and
+/// pushed the rest on a column: the overpayment dashboard's three 6.56 pt
+/// lines in a 23.9 pt box (#1407).
+fn unrounded_height(layout: &pango::Layout, first_h: f64, h: f64) -> f64 {
+    layout.line_readonly(0).map_or(h, |l| {
+        let first = l.extents().1.height() as f64 / pango::SCALE as f64;
+        first
+    })
+}
         let size = f64::from(desc.size()) / pango::SCALE as f64;
         if desc.is_size_absolute() { size } else { size * 96.0 / 72.0 }
     };
@@ -392,7 +403,7 @@ fn place_inner(
         });
         // The paragraph's height as Impress counts it: its first line,
         // then Pango's pitch for each line after.
-        let h = first_h + layout.pixel_size().1 as f64 - line_h;
+        let h = unrounded_height(&layout, first_h, first_h + layout.pixel_size().1 as f64 - line_h);
         if column + 1 < count && y > 0.0 && y + h > inner_h {
             tallest = tallest.max(y);
             column += 1;
@@ -980,3 +991,27 @@ mod tests {
         assert!((blank[2].y - full[2].y).abs() < 1e-9, "blank {} vs text {}", blank[2].y, full[2].y);
     }
 }
+
+    /// A paragraph is as tall as Impress counts it on a surface whose
+    /// font is not hinted, as a PDF's is: the HR pay report's single-line
+    /// 15 pt bullets (11.25 pt on the model's slide) stand 18 pt apart in
+    /// its export, as Impress puts them, at any zoom (#1385). The layout's
+    /// height rounded to the nearest pixel and the line's extents rounded
+    /// outward, and took a pixel off every paragraph.
+    #[test]
+    fn single_line_paragraphs_keep_their_pitch_where_type_is_unhinted() {
+        let surface = cairo::PdfSurface::for_stream(720.0, 405.0, Vec::<u8>::new()).unwrap();
+        let cr = cairo::Context::new(&surface).unwrap();
+        let text = "Line one\nLine two\nLine three";
+        let style = RunStyle { font_size_hp: Some(23), font_size_cpt: Some(1125), font_family: Some("Liberation Sans".into()), ..Default::default() };
+        let body = TextBody { paras: vec![ParaStyle::default(); 3], ..Default::default() };
+        for scale in [0.75, 1.0, 1.3333, 2.0] {
+            let mut d = pango::FontDescription::from_string("Liberation Sans");
+            d.set_absolute_size(15.0 * scale * pango::SCALE as f64);
+            let placed = place(&cr, text, &[Run { text: text.into(), style: style.clone() }], &body, (0.0, 0.0, 900.0 * scale, 500.0 * scale), scale, &d);
+            for pair in placed.windows(2) {
+                let pitch = (pair[1].y - pair[0].y) / scale;
+                assert!((pitch - 18.0).abs() < 1e-6, "pitch {pitch} at {scale}");
+            }
+        }
+    }
