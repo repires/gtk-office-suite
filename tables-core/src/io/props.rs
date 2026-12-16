@@ -817,10 +817,16 @@ pub fn read_sheet_props_from_xlsx(
                     .and_then(|v| v.parse::<u32>().ok())
                     .filter(|pct| (10..=400).contains(pct))
                     .map_or(1.0, |pct| f64::from(pct) / 100.0),
-                fit_to_pages: fit_to_page.then(|| {
-                    let pages = |attr| xml_attr(tag, attr).and_then(|v| v.parse::<u32>().ok()).unwrap_or(1);
-                    (pages("fitToWidth"), pages("fitToHeight"))
-                }),
+                fit_to_pages: {
+                    let has_fit_to_width = xml_attr(tag, "fitToWidth").is_some();
+                    let has_fit_to_height = xml_attr(tag, "fitToHeight").is_some();
+                    if has_fit_to_width || has_fit_to_height {
+                        let pages = |attr| xml_attr(tag, attr).and_then(|v| v.parse::<u32>().ok()).unwrap_or(1);
+                        Some((pages("fitToWidth"), pages("fitToHeight")))
+                    } else {
+                        None
+                    }
+                },
                 ..PageSetup::default()
             };
             if let Some(m) = xml.split("<pageMargins ").nth(1) {
